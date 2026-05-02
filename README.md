@@ -7,6 +7,47 @@ FINCHES
 ## About
 FINCHES (**F**irst-principle **I**nteractions via **CHE**mical **S**pecificity) is a software package for computing IDR-associated chemical specificity. The FINCHES paper was published in May 2025 [and is available here](https://www.science.org/stoken/author-tokens/ST-2641/full).
 
+## About this fork
+This repository is a performance-focused fork of the original FINCHES project, which is maintained at [idptools/finches](https://github.com/idptools/finches). The goal of this fork is to preserve the FINCHES API and numerical behavior while improving single-threaded CPU performance for interaction-matrix and sliding-epsilon calculations.
+
+### Optimization summary
+The main optimization replaces repeated per-window sliding-epsilon scoring with a summed-area-table calculation in the Cython interaction-matrix kernel. The original implementation scored each `window_size x window_size` submatrix independently. This fork first transforms the full interaction matrix once, builds a two-dimensional cumulative sum, and then evaluates each sliding window with four array lookups.
+
+For an interaction value `x` and null-interaction baseline `b`, the attractive-plus-repulsive contribution used by the original window score simplifies to:
+
+```text
+x != b: x - 2b
+x == b: -2b
+```
+
+This lets the sliding-window scan move from roughly `O((n - w + 1)(m - w + 1)w^2)` work to `O(nm)` work after the weighted interaction matrix has been constructed. Additional local optimizations move charge-mask construction into Cython and replace Python-loop aliphatic-mask construction with NumPy indexing.
+
+### Performance results
+Benchmarks were run on an AMD Ryzen 9 7900X using Python 3.13.9 and NumPy 2.4.0. Common math-library thread counts were pinned to one with `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, and `NUMEXPR_NUM_THREADS=1`. Both the upstream `main` commit and this optimized fork were built from fresh temporary checkouts before timing.
+
+Raw `matrix_scan`, window size 31, median runtime:
+
+| Matrix size | Upstream FINCHES | Optimized fork | Speedup |
+| --- | ---: | ---: | ---: |
+| 96 x 103 | 0.0104 s | 0.0000895 s | 116.3x |
+| 192 x 199 | 0.0769 s | 0.000267 s | 288.0x |
+| 384 x 391 | 0.366 s | 0.00100 s | 365.9x |
+
+Full public `calculate_sliding_epsilon`, window size 31, median runtime:
+
+| Sequence lengths | Upstream FINCHES | Optimized fork | Speedup |
+| --- | ---: | ---: | ---: |
+| 96 x 105 | 0.00965 s | 0.000378 s | 25.5x |
+| 192 x 201 | 0.0561 s | 0.00129 s | 43.5x |
+| 384 x 393 | 0.280 s | 0.00484 s | 57.8x |
+
+A stricter check pinned to a single logical CPU with `taskset -c 0` still showed a large full-path speedup: for the 384 x 393 sequence case, median runtime changed from 0.281 s upstream to 0.0106 s in this fork, a 26.6x speedup.
+
+### Numerical equivalence
+The optimized and upstream implementations were compared on the largest benchmark cases above. For raw `matrix_scan`, the maximum absolute difference was `1.01e-12`. For full `calculate_sliding_epsilon`, the maximum absolute difference was `3.82e-13`. In both cases `np.allclose` returned `True`, and the returned sequence-index arrays were identical.
+
+For publication-quality performance claims, it is useful to keep a small reproducibility artifact alongside the code: a benchmark script, exact commit hashes, environment details, and saved timing/equivalence output. Large binary artifacts are not necessary to demonstrate numerical equivalence; a deterministic script that regenerates the compared arrays and reports `max_abs_diff`, `np.allclose`, and index equality is usually stronger and easier to audit.
+
 ### How to use:
 
 * FINCHES is available as a stand-alone Python package (described here)
@@ -172,4 +213,3 @@ Copyright (c) 2023-2025, Garrett M. Ginell & Alex S. Holehouse under a CC BY-NC 
 
 ### Acknowledgements
 FINCHES was built by Garrett Ginell and Alex Holehouse.
-

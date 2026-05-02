@@ -56,6 +56,7 @@ import numpy as np
 import finches
 from os.path import exists
 import pandas as pd
+from finches.forcefields._numpy_compat import trapz
 
 types = ['M', 'G', 'K', 'T', 'Y', 'A', 'D', 'E', 'V', 'L', 'Q', 'W', 'R', 'F', 'S', 'H', 'N', 'P', 'C', 'I']
 pairs = np.array(list(itertools.combinations_with_replacement(types,2)))
@@ -381,7 +382,7 @@ class calvados_model:
 
         # take the numerical finite integral between 1 and 3 sigma to calculate
         # an interacion parameter
-        interaction_param = np.trapz(combo[s1:s3], x=r_angstroms[s1:s3])
+        interaction_param = trapz(combo[s1:s3], x=r_angstroms[s1:s3])
 
         # note we need to *10 to convert back to Angstroms
         return (interaction_param, combo, s1*10, s3*10, r*10)
@@ -472,4 +473,3 @@ def compute_calvados_energy(r,s,l,q,yukawa_kappa, cutoff=2.0, lj_eps=4.184*0.2, 
     yu = q*(np.exp(-kappa*r)/r-shift)
     
     return yu + ah 
-

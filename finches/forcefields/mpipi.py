@@ -2,6 +2,7 @@ import pickle
 import numpy as np
 import finches
 from os.path import exists
+from finches.forcefields._numpy_compat import trapz
 
 ## Code that implements the key forcefield functions in the Mpipi model. For more details on this see
 #     Joseph, J. A., Reinhardt, A., Aguirre, A., Chew, P. Y., Russell, K. O., Espinosa, J. R., Garaizar, A., 
@@ -404,7 +405,7 @@ class Mpipi_model:
 
         # take the numerical finite integral between 1 and 3 sigma to calculate
         # an interacion parameter
-        interaction_param = np.trapz(combo[s1:s3], x=r[s1:s3])
+        interaction_param = trapz(combo[s1:s3], x=r[s1:s3])
 
         return (interaction_param, combo, s1, s3, r)
 
@@ -608,4 +609,3 @@ def mpipi_model(version='Mpipi_GGv1', *args, **kwargs):
         'mPiPi_original': 'Mpipi_original',
     }
     return Mpipi_model(version=version_aliases.get(version, version), *args, **kwargs)
-
